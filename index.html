@@ -350,44 +350,25 @@
   });
   app.addEventListener('pointercancel', () => { swipe = null; });
 
-  // 1회성 보정: 2026-12-08(어깨) 및 2026-12-09(가슴·등) 운동 완료 반영
-  (function applyPatch20261209() {
-    const PATCH_KEY = 'workout-patch-20261209';
+  // 1회성 보정: 2026-12-08(어깨, 등 휴식) 및 2026-12-09(가슴·등 1/3일째) 완료 반영
+  (function applyPatch20261209v2() {
+    const PATCH_KEY = 'workout-patch-20261209-v2';
     try {
       if (localStorage.getItem(PATCH_KEY)) return;
       const YESTERDAY = '2026-12-08';
       const TODAY = '2026-12-09';
-      let changed = false;
-
-      if (!state.log.some(e => e.date === YESTERDAY)) {
-        const w = nextWorkout(YESTERDAY);
-        const step = CYCLE[w.step][0] === 'shoulder' ? w.step : 0;
-        const backStep = w.backStep;
-        state.log.push({ date: YESTERDAY, step, backStep });
-        state.log.sort((a, b) => b.date.localeCompare(a.date));
-        if (state.log[0]?.date === YESTERDAY) {
-          state.next = (step + 1) % CYCLE.length;
-          state.nextBack = (backStep + 1) % CYCLE.length;
-          delete state.manualDate;
-        }
-        changed = true;
+      state.log = state.log.filter(e => e.date !== YESTERDAY && e.date !== TODAY);
+      state.log.push(
+        { date: YESTERDAY, step: 0, backStep: BACK_REST },
+        { date: TODAY, step: CHEST_RESTART_STEP, backStep: 0 }
+      );
+      state.log.sort((a, b) => b.date.localeCompare(a.date));
+      if (state.log[0]?.date === TODAY) {
+        state.next = (CHEST_RESTART_STEP + 1) % CYCLE.length;
+        state.nextBack = 1;
+        delete state.manualDate;
       }
-
-      if (!state.log.some(e => e.date === TODAY)) {
-        const w = nextWorkout(TODAY);
-        const step = CYCLE[w.step][0] === 'chest' ? w.step : CHEST_RESTART_STEP;
-        const backStep = w.backStep === BACK_REST ? 0 : w.backStep;
-        state.log.push({ date: TODAY, step, backStep });
-        state.log.sort((a, b) => b.date.localeCompare(a.date));
-        if (state.log[0]?.date === TODAY) {
-          state.next = (step + 1) % CYCLE.length;
-          state.nextBack = (backStep + 1) % CYCLE.length;
-          delete state.manualDate;
-        }
-        changed = true;
-      }
-
-      if (changed) save();
+      save();
       localStorage.setItem(PATCH_KEY, '1');
     } catch (e) {}
   })();
